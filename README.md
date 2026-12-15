@@ -5,258 +5,117 @@
 - [Statera Library Portal](https://statera-library.github.io/)
 <!-- PAI-SG-LINKS:END -->
 
-# Statera Working Group — Physical AI Knowledge Initiative
+# Motion Planning and Navigation
 
 > **Repository Status: Manuscript Upload in Progress**  
 > The manuscript and technical materials for this repository are currently being prepared and uploaded. Please check back for updates.
 
+## About This Volume
+
+**Motion Planning and Navigation** presents a systematic engineering treatment of how a robot selects feasible movement through the physical world and converts a mission objective into safe, executable motion. The volume spans graph search, probabilistic roadmaps and randomized trees, nonlinear trajectory optimization, local feedback planning, dynamic-object reasoning, traffic coordination, semantic navigation, learning-based policies, ROS 2 Navigation2 integration, and legged mobility. These approaches do not form a simple competition for a single universally superior algorithm: each addresses different representations, constraints, uncertainty, computational resources, and operational requirements. The twelve chapters connect their mathematical foundations with practical architecture decisions for indoor autonomous mobile robots, outdoor autonomous systems, multi-robot fleets, and robots navigating complex terrain.
+
+Navigation must distinguish global route selection from local trajectory execution. Global planning usually relies on a map and models relatively stable environmental structure; local planning must react continuously to newly detected obstacles, uncertainty, and robot-state feedback. Collision checking depends on the real robot footprint, braking distance, operating speed, and pose error, while dynamic feasibility depends on actuator limits and kinematics. A geometrically short route may be infeasible for a vehicle with a minimum turning radius, unsafe for a robot carrying a tall payload, or inefficient when many robots compete for a constrained passage. Effective engineering must specify constraints as carefully as objectives, and evaluate timing and reliability rather than path length alone.
+
+Physical AI extends conventional navigation by combining geometry, semantics, learned representations, and operational context. Robots may need to interpret an instruction such as proceed to the inspection station, identify the corresponding place on a semantic map, select a route that respects access rules, and adapt their trajectory to workers and vehicles. Such capabilities introduce new uncertainty because open-world recognition and learned planning can produce plausible but incorrect proposals. A robust system separates perception confidence, high-level intent, motion feasibility, safety supervision, and physical actuation, maintaining traceable decisions and defined degraded modes when a subsystem becomes unreliable.
+
+The following chapter summaries describe the technical progression of the manuscript and the engineering questions that arise when algorithms are integrated into deployed robotic systems.
+
+**Chapter 01 — Navigation Fundamentals** Navigation begins with a configuration-space description of feasible robot motion rather than a simple straight-line connection between two coordinates. A mobile robot can be represented by planar position and heading, while articulated manipulators and legged platforms require higher-dimensional states. Configuration-space obstacles encode robot geometry and collision constraints; the free configuration space contains states that can be traversed without violating those restrictions. For vehicle-like robots, differential-drive, Ackermann, skid-steer, and omnidirectional kinematics impose different reachable motions. The distinction between a geometric path and a time-parameterized trajectory also matters: a collision-free curve may be dynamically unachievable or unsafe at the commanded speed. Navigation architectures therefore integrate maps and localization with global route selection, local motion generation, execution feedback, obstacle handling, and recovery. Engineering design requires explicit cost functions, footprint models, inflation policies, tolerances, control update rates, and operational design boundaries. Foundational validation should inspect not only successful arrival but also minimum clearance, reachable goals, path continuity, recovery behavior, and resilience to localization uncertainty.
+
+**Chapter 02 — Graph-Based Planning** Graph-based planning converts a geometric environment into vertices and feasible transitions, allowing navigation to be formulated as a search problem. The manuscript starts with Breadth-First Search, Depth-First Search, Dijkstra, and A*, showing why completeness, optimality, memory use, and heuristic quality determine their practical roles. Dijkstra gives shortest paths for nonnegative edge costs but explores widely when a goal-directed heuristic is absent. A* uses an admissible, and preferably consistent, heuristic to prioritize promising states; its guarantees depend on the underlying cost assumptions and implementation. Grid-based roadmaps are straightforward for indoor AMRs, while topological graphs can represent aisles, corridors, intersections, stations, and permitted passages across large facilities. Edge weights may encode distance, time, energy, slope, traffic, hazard exposure, or reserved resources rather than geometric distance alone. Search results must also be converted into executable paths with collision checking, turning constraints, and smoothing where appropriate. Dynamic costmaps and changing operating conditions introduce the need for replanning, state synchronization, and explicit invalidation of outdated routes. Benchmark comparisons should report exploration counts, time, memory, path quality, and failure modes on representative maps rather than one idealized obstacle layout.
+
+**Chapter 03 — Sampling-Based Planning** Sampling-based planning explores continuous configuration spaces through collision-checked samples instead of exhaustively discretizing every possible state. Probabilistic Roadmaps construct reusable connectivity graphs and are particularly useful for repeated queries in relatively stable environments; rapidly exploring random trees and their variants extend a search tree toward unexplored regions and can be more natural for single-query problems. The choice of nearest-neighbor search, sampling distribution, steering or local connection method, and collision checker strongly affects speed and solution quality. High-dimensional configuration spaces make these methods relevant to manipulators, mobile manipulators, and robots constrained by articulated geometry. Narrow passages and nonholonomic motion remain difficult because random samples do not automatically respect feasible reachability. Optimization-oriented variants may refine solution cost with additional computation, yet theoretical convergence statements require their mathematical assumptions to hold. Practical planners must enforce joint limits, platform footprint, clearance, robot dynamics, and endpoint tolerances. Path postprocessing cannot silently violate collision constraints. The chapter relates stochastic search to deterministic verification: a path that is likely to be found during simulation must still be checked and monitored before commanding a physical robot.
+
+**Chapter 04 — Optimization-Based Planning** Optimization-based planning models a robot trajectory as decision variables subject to geometric, kinematic, dynamic, and safety constraints. A trajectory may be parameterized through states and controls at discrete time points or through splines and other continuous functions. Nonlinear programming methods, including sequential quadratic programming and interior-point strategies, can minimize travel time, motion effort, energy, path error, jerk, and proximity costs while enforcing actuator limits and obstacle separation. Model Predictive Control adds receding-horizon execution: the robot repeatedly solves a finite-horizon problem using the newest observations and executes only the first portion before replanning. This mechanism allows feedback and prediction to shape the trajectory rather than treating planning as an isolated offline task. However, local minima, poor initialization, inaccurate dynamics, uncertain obstacle predictions, and computational overruns can degrade real-world behavior. Constraints must be classified as hard safety boundaries versus tunable preferences, and numerical feasibility must be monitored explicitly. Warm starts, bounded solution time, fallback plans, and runtime constraint checking are important deployment considerations. Evaluation should include solver convergence, worst-case latency, feasibility rates, clearance, tracking error, and performance under mismatched physical parameters.
+
+**Chapter 05 — Local Planners** Local planning connects the global route with immediate motion commands in a continuously changing scene. The global planner identifies where a robot should travel across a larger map, while a local planner evaluates short-horizon motions using current pose, speed, path geometry, obstacle observations, and a local costmap. Dynamic Window Approach-style velocity sampling, trajectory rollout, optimization-based controllers, and model-predictive formulations offer different balances of response time, smoothness, computational load, and constraint handling. Robot kinematics and actuator response must be represented rather than assuming that all commanded velocity pairs are physically achievable. Cost functions can reward path progress and goal alignment while penalizing collision risk, excessive turning, oscillation, and uncomfortable acceleration. Recovery requires explicit behavior when paths become blocked, pose quality drops, or a valid command cannot be found. Local decisions must also remain compatible with global traffic restrictions, keep-out regions, and semantic instructions such as approach or docking policies. A planner's nominal frequency is less important than measured end-to-end latency and the age of sensor data used for decisions. Robust evaluation includes narrow corridors, dynamic obstacles, unexpected stops, path replanning, and repeated transitions between planning and safe hold modes.
+
+**Chapter 06 — Dynamic Obstacle Avoidance** Dynamic obstacle avoidance requires reasoning about occupancy in both space and time. Pedestrians, forklifts, vehicles, and other robots can create future collisions even when the current route appears free, so geometry alone does not express risk. Perception and tracking estimate object positions, velocities, headings, confidence, and sometimes several possible future trajectories. Short-horizon constant-velocity predictions provide a useful baseline, but human motion and vehicle maneuvers demand uncertainty-aware treatment. Collision assessment can incorporate time to collision, closest approach, velocity obstacles, predicted occupancy, and reachable sets. Reactive policies can respond quickly to sudden changes, while model-based or optimization-based approaches can select smoother trajectories that anticipate future conflict. Safety margins should reflect localization errors, sensing delays, braking capability, robot footprint, and prediction uncertainty. Local navigation should not treat every detection as a perfectly known moving obstacle; false positives, missed detections, occlusion, and stale tracks require separate policies. Evaluation scenarios should include approaching and crossing agents, blind intersections, narrow passing, abrupt changes of direction, and fail-safe stopping when reliable avoidance is no longer possible.
+
+**Chapter 07 — Multi-Robot Navigation** Multi-robot navigation introduces the coordination problem: several individually feasible paths can conflict when robots occupy shared space at the same time. The manuscript contrasts centralized coordination with decentralized decision making and motivates hybrid systems that preserve low-latency local autonomy while supporting fleet-level traffic planning. A fleet controller can assign routes, negotiate right of way, reserve corridors and intersections, allocate docking or charging areas, and adapt plans to congestion. Joint planning becomes computationally challenging as robot count increases; practical implementations often combine priority rules, conflict resolution, graph reservations, spatial scheduling, and localized replanning. Communications cannot be assumed continuous, so each robot must retain obstacle avoidance, safe stopping, and clearly defined behavior during loss of coordination. Shared maps and localization frames must remain compatible, and a fleet-wide route should never override local safety constraints. Evaluation needs to distinguish individual path length from total fleet throughput, completion time, fairness, deadlock frequency, congestion, and recovery after node or network failure. The chapter connects navigation mathematics with operational orchestration for warehouses, factories, campuses, and heterogeneous robot teams.
+
+**Chapter 08 — Semantic Navigation** Semantic navigation augments metric maps and collision-free path planning with knowledge about places, objects, activities, and mission intent. A command such as move to the inspection station is not yet a geometric goal: the system must identify the requested place, relate that concept to a mapped location, and determine which routes are compatible with the task. Object detection, visual and LiDAR perception, semantic segmentation, place recognition, and vision-language representations can associate labels and attributes with spatial structures. Semantic maps may encode work cells, elevators, charging stations, pedestrian zones, restricted areas, and different meanings for visually similar surfaces. A semantic planner uses this context to select goals, preferences, constraints, and high-level actions, while geometric local planners still verify immediate traversability and avoid collisions. Language-grounded references are inherently ambiguous, so confidence, map provenance, permission rules, and clarification or fallback behavior matter. Semantic knowledge can become outdated when facilities are reorganized; map changes should be managed as versioned information. Testing should include unseen objects, mislabeled regions, changing instructions, task-specific restricted zones, and situations where semantic inference disagrees with measured geometry.
+
+**Chapter 09 — AI-Based Planning** AI-based motion planning learns useful priors, actions, waypoints, cost estimates, or complete motion proposals from data rather than solving every navigation problem from scratch. Demonstrations from expert operators and classical planning algorithms can train supervised or imitation-learning systems, while reinforcement learning can optimize policies through interaction with simulated environments. Learned components can guide sample selection, rank candidate trajectories, predict traversability, or estimate behavior in complex dynamic scenes. The engineering opportunity lies in combining adaptability with explicit physical constraints, not in assuming that a neural policy makes conventional geometry and safety checks unnecessary. Distribution shift is a central limitation: lighting, terrain, sensor configurations, traffic patterns, and robot dynamics may differ between training and deployment. Simulation-derived experience must therefore be supplemented by domain randomization, measured transfer tests, and carefully scoped operational conditions. Inference latency, GPU and memory requirements, training provenance, uncertainty estimation, and runtime monitors should form part of any model selection process. Where learning is placed within the planning stack, deterministic fallback behavior, collision checks, and controlled rollout should remain observable and testable. The chapter frames hybrid classical-AI planning as an engineering design choice with measurable risk and benefit.
+
+**Chapter 10 — Navigation2 Stack** Navigation2, commonly called Nav2, is a ROS 2 framework that organizes navigation around lifecycle-managed servers, configurable plugins, action interfaces, and a Behavior Tree navigator. The BT Navigator coordinates goal handling, planning, path following, recovery, and replanning without combining every function in one monolithic program. The Planner Server computes a global path using a selected planner plugin and global costmap; the Controller Server follows a reference path using sensor-informed local motion; costmap layers represent static, dynamic, and inflated obstacles. Additional infrastructure manages waypoints, progress and goal checking, recovery behaviors, transforms, and system lifecycle transitions. These interfaces support algorithm replacement, but only when message types, frames, timing assumptions, and parameter semantics remain consistent. ROS 2 topic QoS, timestamp freshness, transform availability, sensor update rates, robot footprint, and controller frequency can determine whether an apparently correct Nav2 configuration operates reliably. Integration should include physical e-stop and independent safety supervision rather than assuming Nav2 itself supplies a certified safety function. A reproducible validation pipeline can compare planners and controllers in simulation, replay recorded bags, inspect costmap updates, and advance candidates through controlled physical tests before fleet deployment.
+
+**Chapter 11 — Legged Robot Navigation** Legged navigation couples route selection with contact dynamics, terrain assessment, gait control, and body stability. A quadruped or humanoid cannot simply follow every planar free-space path because safe movement depends on foothold availability, center-of-mass dynamics, support phases, joint limits, and actuator capabilities. Three-dimensional terrain measurements from depth cameras or LiDAR can be converted into elevation maps and traversability scores based on slope, step height, roughness, surface uncertainty, clearance, and expected contact properties. Long-range planning selects accessible regions while shorter-range foothold and body-trajectory planning determines how to move between them. Stairways, narrow stepping stones, debris, moving platforms, and slippery surfaces require different behaviors from flat indoor AMR navigation. Legged motion planners must also consider sensor viewpoint changes caused by gait, body oscillation, and occlusion. Runtime control integrates state estimation, gait scheduling, contact-force management, and recovery when a step is missed or surface support is uncertain. Testing should consider successful traversal, slips, near falls, energy cost, body stability, sustained speed, and ability to safely stop or retreat when terrain exceeds the robot's demonstrated capability.
+
+**Chapter 12 — Industrial Navigation Case Studies** Industrial navigation connects planning methods to deployed robot systems with facilities, people, traffic, schedules, and safety constraints. The manuscript opens with dense warehouse AMR navigation, where narrow aisles, intersections, loading points, charging stations, and shared work areas make coordination as important as shortest-path finding. Fleet services can maintain topological traffic graphs and resource reservations, while onboard localization, local planning, collision avoidance, and motion control execute approved routes with immediate environmental feedback. Case analysis should include interactions between map versions, sensor limitations, deadlock prevention, one-way zones, priority rules, battery management, and mission scheduling. Outdoor AMRs introduce GNSS quality, surface variability, pedestrian interaction, communications, and weather, whereas legged systems add terrain traversability and contact constraints. ROS 2/Nav2 integration provides modular components but does not eliminate the need for engineering tests on the target platform. Production qualification should measure mission success rate, intervention frequency, travel time distribution, congestion, minimum clearance, stop response, localization failures, and repeatability across shifts and environmental changes. A successful demonstration is distinct from sustained field performance; case studies should document assumptions, operating conditions, measured results, and unresolved risks.
+
+Taken together, the twelve chapters provide a layered process: **model configuration space and uncertainty**, **select a global route**, **generate feasible local motion**, **reason about changing obstacles and other robots**, and **validate the resulting physical behavior**. A mature navigation system must specify interfaces between map management, localization, planners, controllers, mission orchestration, and independent safety functions. Testing should include narrow passages, sensor delay, localization drift, blocked routes, crowded intersections, degraded network connectivity, unexpected dynamic motion, and system recovery. Performance targets such as planning latency, mission completion, path optimality, minimum obstacle clearance, and intervention rates must be measured against the actual target platforms and scenarios.
+
+The **Physical AI Spider Grid (PAI-SG)** offers a useful architectural model for distributing navigation workloads. **Edge AI** retains local state estimation, perception, trajectory execution, obstacle avoidance, and time-sensitive safety responses. **On-Premise AI** can provide fleet-wide traffic coordination, shared maps, simulation, model evaluation, and heavier planning computations where latency and network guarantees allow it. **Cloud AI** can support cross-site analytics, lifecycle management, large-scale learning, and knowledge exchange. Network interruptions should never create an unchecked dependency between immediate physical safety and remote planning services.
+
+This repository is a technical and educational manuscript. The descriptions illustrate principles and representative engineering methods; they do not constitute a certified safety architecture, conformance assessment, or validation report for a particular robot, facility, ROS 2 configuration, or AI model.
+
+---
+
+## Chapter Directory
+
+- [Chapter 01 — Navigation Fundamentals](Chapter_01_Navigation_Fundamentals/)
+- [Chapter 02 — Graph-Based Planning](Chapter_02_Graph_Based_Planning/)
+- [Chapter 03 — Sampling-Based Planning](Chapter_03_Sampling_Based_Planning/)
+- [Chapter 04 — Optimization-Based Planning](Chapter_04_Optimization_Based_Planning/)
+- [Chapter 05 — Local Planners](Chapter_05_Local_Planners/)
+- [Chapter 06 — Dynamic Obstacle Avoidance](Chapter_06_Dynamic_Obstacle_Avoidance/)
+- [Chapter 07 — Multi-Robot Navigation](Chapter_07_Multi_Robot_Navigation/)
+- [Chapter 08 — Semantic Navigation](Chapter_08_Semantic_Navigation/)
+- [Chapter 09 — AI-Based Planning](Chapter_09_AI_Based_Planning/)
+- [Chapter 10 — Navigation2 Stack](Chapter_10_Navigation2_Stack/)
+- [Chapter 11 — Legged Robot Navigation](Chapter_11_Legged_Robot_Navigation/)
+- [Chapter 12 — Industrial Navigation Case Studies](Chapter_12_Industrial_Navigation_Case_Studies/)
+
+---
+
+# Statera Working Group — Physical AI Knowledge Initiative
 
 ## About This Working Group
 
-The Statera Working Group is an open technical knowledge initiative dedicated to building a systematic body of knowledge around **Physical AI, autonomous robotics, embodied intelligence, robot software, AI infrastructure, and intelligent mobility systems**.
+The **Statera Working Group** is an open technical knowledge initiative focused on **Physical AI, autonomous robotics, embodied intelligence, robot software, AI infrastructure, and intelligent mobility systems**. It develops structured technical manuscripts and engineering references that bridge fundamental research, simulation, and practical implementation.
 
-The repositories maintained under this organization are primarily structured as technical manuscripts, reference architectures, engineering studies, and conceptual books intended to explore the technologies required for the next generation of Physical AI systems.
-
-This initiative is led by **Richard Minsoo Go, Head of AI at Hills Robotics**, with a particular focus on connecting artificial intelligence research with deployable physical systems.
-
-Our objective extends beyond conventional robotics. We are exploring architectures in which robots become intelligent physical agents connected through Edge AI, On-Premise AI, foundation models, world models, simulation environments, data infrastructure, fleet intelligence, and enterprise systems.
+The **Statera Library** organizes these materials into topic-specific repositories to make engineering knowledge accessible for education, reproducible experiments, and technical collaboration. The initiative is coordinated by **Richard Minsoo Go** and encourages interdisciplinary contributions from robotics developers, software architects, localization and mapping specialists, and AI researchers.
 
 ---
 
-## Hills Robotics
-
-**Hills Robotics** is a robotics technology company based in the Pangyo technology ecosystem in South Korea.
-
-The company originated from autonomous indoor mobile robotics and has developed technologies for autonomous navigation, intelligent mobile robots, robot management systems, and multi-robot operation.
-
-Our current technology roadmap extends significantly beyond conventional indoor AMRs.
-
-We are developing **high-performance autonomous robotic platforms capable of operating in outdoor and complex real-world environments**, where perception, localization, planning, control, multi-sensor fusion, real-time AI inference, safety, and fleet intelligence must operate as an integrated system.
-
-Hills Robotics is a startup with a compact engineering organization. Rather than attempting to compete through manufacturing scale alone, our strategy is to build highly integrated Physical AI architectures capable of connecting robotics, artificial intelligence, data infrastructure, and real-world business operations.
-
-Official Website:
-
-https://hillslogis.com/
-
----
-
-## Physical AI Spider Grid (PASG)
+## Physical AI Spider Grid (PAI-SG)
 
 ![Physical AI Spider Grid](assets/Spider_Grid.png)
 
-The **Physical AI Spider Grid (PASG)** represents our architectural vision for connecting autonomous machines, Edge AI, On-Premise AI, Cloud AI, mobility platforms, and enterprise intelligence into a unified Physical AI ecosystem.
-
-The architecture is designed around three major intelligence layers.
-
-**Edge AI** provides real-time intelligence directly on autonomous machines. Perception, sensor fusion, localization, mapping, planning, control, safety, and real-time inference are executed as close as possible to the physical system.
-
-**On-Premise AI** provides collective intelligence across robots and operational environments. High-performance GPU computing, data lakes, digital twins, simulation, training, fleet orchestration, robot management systems, and enterprise integration can be consolidated into what we describe as an **Intelligence Cabinet**.
-
-**Cloud AI** extends the architecture toward foundation models, global learning, cross-domain knowledge, large-scale model development, and distributed intelligence.
-
-The objective is not merely to build another generation of mobile robots.
-
-We intend to push **Edge AI and On-Premise AI toward the practical frontier of contemporary artificial intelligence**, while maintaining the deterministic control, reliability, safety, latency, and operational constraints required by real physical systems.
-
-Physical AI becomes substantially more valuable when intelligence is connected to actual business problems. Therefore, PASG is designed to connect autonomous machines with operational workflows, enterprise systems, data infrastructure, fleet management, simulation, optimization, and business decision processes.
-
-The result is an architecture in which AI does not simply analyze the physical world. It can **perceive, understand, decide, coordinate, act, learn, and continuously improve within it.**
-
----
-
-## Beyond Conventional Mobile Robots
-
-The robotic systems currently under development at Hills Robotics should not be understood simply as conventional mobility robots.
-
-Our direction includes **high-performance autonomous outdoor robotic platforms** designed for demanding real-world missions and environments.
-
-These systems combine high-performance onboard computing, multi-modal sensing, autonomous navigation, real-time perception, localization, planning, safety systems, and Edge AI. At the infrastructure level, they can be connected to an Intelligence Cabinet providing On-Premise AI, GPU computing, fleet intelligence, data management, digital twins, simulation, training, and operational orchestration.
-
-This creates a distributed intelligence architecture spanning:
-
-**Physical Robot → Edge AI → Physical AI Spider Grid → Intelligence Cabinet / On-Premise AI → Cloud AI → Enterprise & Business Systems**
-
-Some next-generation outdoor autonomous platforms and related technologies are not yet presented on the current Hills Robotics public website.
-
-For information regarding these systems, please contact us directly.
+The **Physical AI Spider Grid (PAI-SG)** connects physical robotic systems with **Edge AI**, **On-Premise AI**, and **Cloud AI**. Edge AI supports local sensing, control, and physically deployed intelligence. On-Premise AI supports engineering validation, AI development, cross-robot learning, and collective computing. Cloud AI supports shared knowledge, large-scale collaboration, and lifecycle coordination. Motion planning and navigation connect physical perception with safe, mission-oriented movement across individual robots and fleets. Onboard autonomy evaluates nearby obstacles and executes trajectories, on-premise coordination can manage shared routes and fleet congestion, and cloud services can support long-term analytics and algorithm development. Every robot must preserve local obstacle avoidance and an appropriate safe response when the network or upstream planner becomes unavailable.
 
 ---
 
 ## Global Collaboration
 
-Hills Robotics is currently participating in multiple projects in Korea and internationally.
-
-We are actively interested in building relationships with organizations that can complement our technology with **global sales networks, distribution channels, system integration capabilities, manufacturing ecosystems, AI infrastructure, robotics technologies, research capabilities, or strategic investment.**
-
-Several technology and business collaborations are already underway. Some partners, projects, system architectures, and commercial programs cannot be publicly disclosed because they are subject to confidentiality and business agreements.
-
-We believe that the emerging Physical AI ecosystem cannot be built by a single company.
-
-It requires a global network connecting robotics companies, AI researchers, semiconductor and computing companies, sensor manufacturers, software developers, universities, system integrators, industrial customers, investors, and global distribution partners.
-
-We have now begun our serious exploration of the **Physical AI frontier**, and we welcome connections with people and organizations who want to build this ecosystem together.
+The Statera Working Group welcomes robotics engineers, simulation developers, physical-AI researchers, educators, academic groups, and technical organizations interested in creating interoperable, measurable, and reproducible engineering foundations. Contributions should respect organizational confidentiality, intellectual property, and the boundaries between research demonstrations and validated products.
 
 ---
 
 ## Research, Contribution, and Donation
 
-The repositories of the Statera Working Group are intended to contribute to the broader technical discussion around Physical AI.
-
-Researchers, engineers, developers, companies, universities, and independent contributors interested in these subjects are welcome to connect with us.
-
-If you would like to collaborate on Physical AI or autonomous robotics, participate in research or technology development, discuss international business cooperation, propose technology or platform integration, contribute technical knowledge, or support this GitHub knowledge initiative through sponsorship or donation, please contact us.
+The materials in this repository support technical education, engineering research, and interdisciplinary knowledge exchange. Research contributions, technical partnerships, sponsorship, and donations supporting the broader initiative are welcome.
 
 ---
 
 ## Contact
 
 **Richard Minsoo Go**  
-Head of AI, Hills Robotics  
 Statera Working Group
 
 **Personal / Research Contact:**  
-gominsoo888@gmail.com
+[gominsoo888@gmail.com](mailto:gominsoo888@gmail.com)
 
-**Hills Robotics / Business Contact:**  
-minsoo.go@hillslogis.com
+**Professional / Business Contact (Hills Robotics):**  
+[minsoo.go@hillslogis.com](mailto:minsoo.go@hillslogis.com)
 
-**Hills Robotics:**  
-https://hillslogis.com/
-
-For inquiries regarding **next-generation outdoor autonomous robotic platforms, Physical AI Spider Grid, Intelligence Cabinet, Edge AI, or On-Premise AI architectures** that are not yet publicly presented on the company website, please contact us directly.
+**LinkedIn:**  
+[Richard Minsoo Go](https://www.linkedin.com/in/ACoAAE9zpOEBysVwMVitPiTSBZFTYakIHHJ9yEo)
 
 ---
 
-**Physical AI Spider Grid (PASG)**  
-*Connecting Physical Intelligence — From Edge to Collective Intelligence — For a Smarter Real World*
-
-**Many Robots · One Intelligence · A Smarter Tomorrow**
-
----
-
-# Statera Working Group — Physical AI 지식 프로젝트
-
-> **저장소 상태: 원고 업로드 진행 중**  
-> 현재 이 저장소의 원고 및 기술 자료를 준비하여 업로드하고 있습니다. 순차적으로 업데이트될 예정입니다.
-
-
-## 워킹 그룹 소개
-
-Statera Working Group은 **피지컬 AI(Physical AI), 자율주행 로보틱스(Autonomous Robotics), 체화 지능(Embodied Intelligence), 로봇 소프트웨어(Robot Software), AI 인프라(AI Infrastructure), 지능형 모빌리티(Intelligent Mobility)**에 관한 체계적인 기술 지식 체계를 구축하기 위한 오픈 기술 지식 프로젝트입니다.
-
-이 GitHub Organization의 저장소들은 차세대 Physical AI 시스템에 필요한 기술을 연구하고 정리하기 위한 기술 원고, 참조 아키텍처(Reference Architecture), 엔지니어링 연구 및 개념서 형태로 구성되고 있습니다.
-
-이 프로젝트는 **Hills Robotics의 Head of AI인 Richard Minsoo Go**가 주도하고 있으며, 인공지능 연구를 실제 물리 시스템에 적용 가능한 기술 구조로 연결하는 것을 중요한 목표로 하고 있습니다.
-
-우리가 연구하는 대상은 기존 로봇 기술에 한정되지 않습니다. 로봇이 엣지 AI(Edge AI), 온프레미스 AI(On-Premise AI), 파운데이션 모델(Foundation Model), 월드 모델(World Model), 시뮬레이션(Simulation), 데이터 인프라(Data Infrastructure), 플릿 인텔리전스(Fleet Intelligence), 기업 시스템(Enterprise System)과 연결된 지능형 물리 에이전트(Intelligent Physical Agent)로 발전하는 구조를 연구하고 있습니다.
-
----
-
-## Hills Robotics
-
-**Hills Robotics**는 대한민국 판교 기술 생태계를 기반으로 활동하는 로보틱스 기술 기업입니다.
-
-회사는 실내 자율주행 모바일 로봇(Autonomous Indoor Mobile Robot)을 기반으로 성장했으며, 자율주행(Autonomous Navigation), 지능형 이동 로봇(Intelligent Mobile Robot), 로봇 관리 시스템(Robot Management System), 다중 로봇 운영(Multi-Robot Operation) 기술을 개발해 왔습니다.
-
-현재 Hills Robotics의 기술 로드맵은 기존 실내 AMR의 범위를 크게 넘어가고 있습니다.
-
-우리는 실외 및 복잡한 실제 환경에서 운용할 수 있는 **고성능 자율주행 로봇 플랫폼(High-Performance Autonomous Robotic Platform)**을 개발하고 있습니다. 이러한 시스템에서는 인지(Perception), 위치추정(Localization), 경로계획(Planning), 제어(Control), 다중 센서 융합(Multi-Sensor Fusion), 실시간 AI 추론(Real-Time AI Inference), 안전(Safety), 플릿 인텔리전스(Fleet Intelligence)가 하나의 통합 시스템으로 동작해야 합니다.
-
-Hills Robotics는 소규모 엔지니어링 조직을 가진 스타트업입니다. 단순한 제조 규모의 경쟁보다는 로보틱스, 인공지능, 데이터 인프라와 실제 비즈니스 운영을 연결하는 고도화된 Physical AI 아키텍처 구축을 중요한 전략으로 추진하고 있습니다.
-
-회사 홈페이지:
-
-https://hillslogis.com/
-
----
-
-## Physical AI Spider Grid (PASG)
-
-![Physical AI Spider Grid](assets/Spider_Grid.png)
-
-**Physical AI Spider Grid(PASG)**는 자율주행 로봇, Edge AI, On-Premise AI, Cloud AI, 모빌리티 플랫폼과 기업 인텔리전스(Enterprise Intelligence)를 하나의 Physical AI 생태계로 연결하기 위한 우리의 아키텍처 비전입니다.
-
-Edge AI에서는 로봇에 직접 탑재된 컴퓨팅 시스템을 기반으로 인지, 센서 융합, 위치추정, 매핑, 경로계획, 제어, 안전 및 실시간 AI 추론을 수행합니다.
-
-On-Premise AI는 여러 로봇과 운영 환경을 연결하는 집단 지능(Collective Intelligence)을 담당합니다. 고성능 GPU 컴퓨팅, 데이터 레이크(Data Lake), 디지털 트윈(Digital Twin), 시뮬레이션, 학습(Training), 플릿 오케스트레이션(Fleet Orchestration), RMS 및 기업 시스템 연동 기능을 우리가 **Intelligence Cabinet**이라고 부르는 구조에 통합할 수 있습니다.
-
-Cloud AI는 이를 파운데이션 모델(Foundation Model), 글로벌 학습(Global Learning), 도메인 간 지식(Cross-Domain Knowledge), 대규모 모델 개발 및 분산 지능(Distributed Intelligence)의 영역으로 확장합니다.
-
-우리의 목표는 단순히 새로운 이동 로봇을 만드는 것이 아닙니다.
-
-우리는 실제 물리 시스템이 요구하는 결정론적 제어(Deterministic Control), 신뢰성(Reliability), 안전(Safety), 지연시간(Latency) 및 운영 제약을 충족하면서 **Edge AI와 On-Premise AI를 현대 인공지능 기술의 실용적 최전선까지 발전시키는 것**을 목표로 합니다.
-
-또한 Physical AI는 실제 비즈니스 문제와 연결될 때 더 큰 가치를 만들 수 있습니다. PASG는 자율 시스템을 운영 워크플로(Operational Workflow), 기업 시스템, 데이터 인프라, 플릿 관리, 시뮬레이션, 최적화 및 비즈니스 의사결정 과정과 연결하도록 설계되고 있습니다.
-
-궁극적으로 AI가 물리 세계를 단순히 분석하는 것을 넘어 **인지하고(Perceive), 이해하고(Understand), 판단하고(Decide), 협업하고(Coordinate), 행동하고(Act), 학습하며(Learn), 지속적으로 개선하는(Continuously Improve)** 구조를 만드는 것이 목표입니다.
-
----
-
-## 기존 모바일 로봇을 넘어
-
-현재 Hills Robotics가 개발하고 있는 로봇 시스템은 일반적인 이동형 로봇만으로 이해해서는 안 됩니다.
-
-우리의 개발 방향에는 실제 환경의 고난도 임무를 수행하기 위한 **고성능 실외 자율주행 로봇 플랫폼(High-Performance Outdoor Autonomous Robotic Platform)**이 포함되어 있습니다.
-
-이러한 시스템은 고성능 온보드 컴퓨팅(Onboard Computing), 다중 센서(Multi-Modal Sensing), 자율주행, 실시간 인지, 위치추정, 경로계획, 안전 시스템 및 Edge AI를 통합합니다. 인프라 계층에서는 Intelligence Cabinet을 통해 On-Premise AI, GPU 컴퓨팅, 플릿 인텔리전스, 데이터 관리, 디지털 트윈, 시뮬레이션, 학습 및 운영 오케스트레이션과 연결될 수 있습니다.
-
-전체 구조는 다음과 같은 분산 지능(Distributed Intelligence) 아키텍처로 발전합니다.
-
-**Physical Robot → Edge AI → Physical AI Spider Grid → Intelligence Cabinet / On-Premise AI → Cloud AI → Enterprise & Business Systems**
-
-현재 Hills Robotics 공식 홈페이지에는 이러한 차세대 실외 자율주행 플랫폼 및 일부 관련 기술이 아직 공개되어 있지 않습니다.
-
-관련 시스템에 대한 자세한 내용은 별도로 문의해 주시기 바랍니다.
-
----
-
-## 글로벌 협업
-
-Hills Robotics는 현재 한국뿐만 아니라 여러 글로벌 프로젝트를 진행하고 있습니다.
-
-특히 **글로벌 판매망(Global Sales Network), 유통 채널(Distribution Channel), 시스템 통합(System Integration), 제조 생태계(Manufacturing Ecosystem), AI 인프라, 로보틱스 기술, 연구 역량 또는 전략적 투자 역량**을 통해 상호 보완할 수 있는 글로벌 파트너와의 협력을 적극적으로 모색하고 있습니다.
-
-현재도 여러 기술 및 비즈니스 협력이 진행되고 있습니다. 다만 일부 파트너, 프로젝트, 시스템 아키텍처 및 상업 프로그램은 기밀유지 및 비즈니스 계약에 따라 공개할 수 없습니다.
-
-Physical AI 생태계는 한 회사만으로 구축할 수 없다고 생각합니다.
-
-로봇 기업, AI 연구자, 반도체 및 컴퓨팅 기업, 센서 제조사, 소프트웨어 개발자, 대학, 시스템 통합 기업, 산업 고객, 투자자 및 글로벌 유통 파트너가 연결되는 국제적인 네트워크가 필요합니다.
-
-우리는 이제 본격적으로 **Physical AI의 새로운 영역을 개척하기 시작했으며**, 이 생태계를 함께 만들어 갈 세계 각국의 기업과 전문가들의 연결을 환영합니다.
-
----
-
-## 연구·기여·후원
-
-Statera Working Group의 저장소들은 Physical AI에 관한 기술적 논의를 확장하고 지식을 축적하는 것을 목적으로 합니다.
-
-관련 분야의 연구자, 엔지니어, 개발자, 기업, 대학 및 독립 기여자의 참여와 교류를 환영합니다.
-
-Physical AI 및 자율주행 로보틱스 공동개발, 연구 협력, 글로벌 사업 협력, 기술 및 플랫폼 통합, GitHub 기술자료 기여 또는 본 GitHub 지식 프로젝트에 대한 후원 및 Donation에 관심이 있다면 연락해 주시기 바랍니다.
-
----
-
-## Contact
-
-**Richard Minsoo Go**  
-Head of AI, Hills Robotics  
-Statera Working Group
-
-**개인 / 연구 연락처:**  
-gominsoo888@gmail.com
-
-**Hills Robotics / 비즈니스 연락처:**  
-minsoo.go@hillslogis.com
-
-**Hills Robotics:**  
-https://hillslogis.com/
-
-현재 회사 홈페이지에 공개되지 않은 **차세대 실외 자율주행 로봇 플랫폼, Physical AI Spider Grid, Intelligence Cabinet, Edge AI 및 On-Premise AI 아키텍처**와 관련한 문의는 별도로 연락해 주시기 바랍니다.
-
----
-
-**Physical AI Spider Grid (PASG)**  
+**Physical AI Spider Grid (PAI-SG)**  
 *Connecting Physical Intelligence — From Edge to Collective Intelligence — For a Smarter Real World*
 
 **Many Robots · One Intelligence · A Smarter Tomorrow**
